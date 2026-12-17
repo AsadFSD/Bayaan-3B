@@ -168,7 +168,7 @@ def main() -> None:
         lora_dropout=0.05,
         bias="none",
         task_type="CAUSAL_LM",
-        use_dora=not profile["load_in_4bit"],
+        use_dora=False,
         use_rslora=True,
         target_modules=[
             "q_proj",

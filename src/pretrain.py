@@ -178,7 +178,7 @@ def main() -> None:
         lora_dropout=0.05,
         bias="none",
         task_type="CAUSAL_LM",
-        use_dora=not profile["load_in_4bit"],
+        use_dora=False,
         use_rslora=True,
         target_modules=[
             "q_proj",
@@ -190,6 +190,7 @@ def main() -> None:
             "down_proj",
         ],
         modules_to_save=modules_to_save,
+        ensure_weight_tying=True,
     )
 
     train_cfg = SFTConfig(
