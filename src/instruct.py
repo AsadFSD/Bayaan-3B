@@ -242,25 +242,28 @@ def main() -> None:
             optim="paged_adamw_8bit" if profile["load_in_4bit"] else "adamw_torch",
             report_to="none",
         )
-        if use_dpo:
-            cfg = DPOConfig(**common_kwargs)
-            trainer = DPOTrainer(
-                model=model,
-                ref_model=None,
-                args=cfg,
-                train_dataset=ds,
-                processing_class=tokenizer,
-                peft_config=lora_cfg,
-            )
-        else:
-            cfg = ORPOConfig(**common_kwargs)
-            trainer = ORPOTrainer(
-                model=model,
-                args=cfg,
-                train_dataset=ds,
-                processing_class=tokenizer,
-                peft_config=lora_cfg,
-            )
+        import inspect
+
+        config_cls = DPOConfig if use_dpo else ORPOConfig
+        trainer_cls = DPOTrainer if use_dpo else ORPOTrainer
+        valid_cfg_params = set(inspect.signature(config_cls.__init__).parameters.keys())
+        filtered_kwargs = {k: v for k, v in common_kwargs.items() if k in valid_cfg_params}
+        cfg = config_cls(**filtered_kwargs)
+
+        trainer_params = set(inspect.signature(trainer_cls.__init__).parameters.keys())
+        trainer_kwargs = dict(
+            model=model,
+            args=cfg,
+            train_dataset=ds,
+            peft_config=lora_cfg,
+        )
+        if use_dpo and "ref_model" in trainer_params:
+            trainer_kwargs["ref_model"] = None
+        if "processing_class" in trainer_params:
+            trainer_kwargs["processing_class"] = tokenizer
+        elif "tokenizer" in trainer_params:
+            trainer_kwargs["tokenizer"] = tokenizer
+        trainer = trainer_cls(**trainer_kwargs)
 
     trainer.train(resume_from_checkpoint=args.resume_from_checkpoint)
     args.output_dir.mkdir(parents=True, exist_ok=True)
