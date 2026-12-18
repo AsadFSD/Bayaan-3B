@@ -212,9 +212,17 @@ def main() -> None:
             peft_config=lora_cfg,
         )
     else:
-        from trl import ORPOConfig, ORPOTrainer
+        use_dpo = False
+        try:
+            from trl import ORPOConfig, ORPOTrainer
+        except ImportError:
+            try:
+                from trl.experimental.orpo import ORPOConfig, ORPOTrainer
+            except ImportError:
+                from trl import DPOConfig, DPOTrainer
+                use_dpo = True
 
-        cfg = ORPOConfig(
+        common_kwargs = dict(
             output_dir=str(args.output_dir),
             max_length=min(profile["max_seq_len"], 1536),
             max_prompt_length=512,
@@ -234,13 +242,25 @@ def main() -> None:
             optim="paged_adamw_8bit" if profile["load_in_4bit"] else "adamw_torch",
             report_to="none",
         )
-        trainer = ORPOTrainer(
-            model=model,
-            args=cfg,
-            train_dataset=ds,
-            processing_class=tokenizer,
-            peft_config=lora_cfg,
-        )
+        if use_dpo:
+            cfg = DPOConfig(**common_kwargs)
+            trainer = DPOTrainer(
+                model=model,
+                ref_model=None,
+                args=cfg,
+                train_dataset=ds,
+                processing_class=tokenizer,
+                peft_config=lora_cfg,
+            )
+        else:
+            cfg = ORPOConfig(**common_kwargs)
+            trainer = ORPOTrainer(
+                model=model,
+                args=cfg,
+                train_dataset=ds,
+                processing_class=tokenizer,
+                peft_config=lora_cfg,
+            )
 
     trainer.train(resume_from_checkpoint=args.resume_from_checkpoint)
     args.output_dir.mkdir(parents=True, exist_ok=True)
