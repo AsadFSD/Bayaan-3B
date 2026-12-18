@@ -12,32 +12,13 @@ if str(SRC_DIR) not in sys.path:
 from pretrain import detect_gpu_vram_gb, select_gpu_training_profile
 
 
-def render_bayaan_model_card(hub_id: str) -> str:
-    return f"""---
-language:
-- ur
-- en
-license: apache-2.0
-base_model: Qwen/Qwen2.5-3B
-datasets:
-- Asadbuilds/GanjinaUrdu
-pipeline_tag: text-generation
-tags:
-- urdu
-- nastaliq
-- bilingual
-- qwen2.5
-- bayaan-3b
-- ganjina-urdu
----
-
-# {hub_id.split("/")[-1]}
-
-`{hub_id}` is an open (`Apache-2.0`), bilingual Urdu-English (`3B`) language model built on `Qwen/Qwen2.5-3B` and trained on **Ganjina-Urdu** (`Asadbuilds/GanjinaUrdu`, `v2.5.0`) using embedding warmup, rank-stabilized LoRA (`rsLoRA`, `ensure_weight_tying=True`) continued pretraining, Tier 1 classical literature annealing, NEFTune SFT, and Script-Purity ORPO alignment.
-
-Code and training pipelines: https://github.com/AsadFSD/Bayaan-3B
-
-## Verified Benchmarks
+def render_bayaan_model_card(hub_id: str, base_model_name: str = "Qwen/Qwen2.5-3B") -> str:
+    short_name = hub_id.split("/")[-1]
+    model_tag = short_name.lower()
+    arch_tag = "qwen3" if "qwen3" in base_model_name.lower() else "qwen2.5"
+    gguf_id = f"{hub_id}-GGUF"
+    if "bayaan-3b" in model_tag:
+        bench_section = """## Verified Benchmarks
 
 Measured against `Qwen/Qwen2.5-3B-Instruct` on 100 held-out Ganjina-Urdu documents, 200 Belebele Urdu (`urd_Arab`) questions, and a 25-prompt Urdu/bilingual generation stress suite:
 
@@ -50,7 +31,37 @@ Measured against `Qwen/Qwen2.5-3B-Instruct` on 100 held-out Ganjina-Urdu documen
 | Clean EOS Stop Rate | 20.0% | 40.0% | 2.0x |
 | Broken UTF-8 Count | 0 | 0 | Clean |
 | Mean Urdu Script Purity | 0.9466 | 0.9392 | -0.0074 |
-| Loop Rate | 0.0% | 20.0% | Use `repetition_penalty=1.15` |
+| Loop Rate | 0.0% | 20.0% | Use `repetition_penalty=1.15` |"""
+    else:
+        bench_section = """## Benchmarks
+
+Evaluation pending (`src/evaluate.py`)."""
+
+    return f"""---
+language:
+- ur
+- en
+license: apache-2.0
+base_model: {base_model_name}
+datasets:
+- Asadbuilds/GanjinaUrdu
+pipeline_tag: text-generation
+tags:
+- urdu
+- nastaliq
+- bilingual
+- {arch_tag}
+- {model_tag}
+- ganjina-urdu
+---
+
+# {short_name}
+
+`{hub_id}` is an open (`Apache-2.0`), bilingual Urdu-English language model built on `{base_model_name}` and trained on **Ganjina-Urdu** (`Asadbuilds/GanjinaUrdu`, `v2.5.0`) using rank-stabilized LoRA (`rsLoRA`) continued pretraining, Tier 1 classical literature annealing, NEFTune SFT, and Script-Purity ORPO alignment.
+
+Code and training pipelines: https://github.com/AsadFSD/Bayaan-3B
+
+{bench_section}
 
 ## Quick Start
 
@@ -66,23 +77,23 @@ messages = [
 ]
 text = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
 inputs = tok([text], return_tensors="pt").to(model.device)
-out = model.generate(**inputs, max_new_tokens=256, temperature=0.6, repetition_penalty=1.15)
+out = model.generate(**inputs, max_new_tokens=256, temperature=0.6, repetition_penalty=1.18, no_repeat_ngram_size=5)
 print(tok.decode(out[0][inputs.input_ids.shape[1]:], skip_special_tokens=True))
 ```
 
 ## Local Inference (GGUF / Ollama)
 
-Quantized `imatrix` GGUF builds (`IQ4_XS`, `Q4_K_M`, `Q5_K_M`, `Q8_0`) and an Ollama `Modelfile` are available at [`Asadbuilds/Bayaan-3B-GGUF`](https://huggingface.co/Asadbuilds/Bayaan-3B-GGUF):
+Quantized `imatrix` GGUF builds (`IQ4_XS`, `Q4_K_M`, `Q5_K_M`, `Q8_0`) and an Ollama `Modelfile` are available at [`{gguf_id}`](https://huggingface.co/{gguf_id}):
 
 ```bash
-ollama run hf.co/Asadbuilds/Bayaan-3B-GGUF:Q4_K_M
+ollama run hf.co/{gguf_id}:Q4_K_M
 ```
 
 ## Citation
 
 ```bibtex
-@misc{{bayaan_3b_2026,
-  title  = {{Bayaan-3B: An Open Bilingual Urdu-English Language Model}},
+@misc{{{model_tag.replace("-", "_")}_2026,
+  title  = {{{short_name}: An Open Bilingual Urdu-English Language Model}},
   author = {{Asad (Asadbuilds)}},
   year   = {{2026}},
   url    = {{https://huggingface.co/{hub_id}}}
@@ -98,7 +109,8 @@ def apply_safe_generation_defaults(model: object, tokenizer: object) -> None:
     gen_cfg.do_sample = True
     gen_cfg.temperature = 0.6
     gen_cfg.top_p = 0.9
-    gen_cfg.repetition_penalty = 1.10
+    gen_cfg.repetition_penalty = 1.18
+    gen_cfg.no_repeat_ngram_size = 5
     stop_ids: list[int] = []
     eos_id = getattr(tokenizer, "eos_token_id", None)
     if isinstance(eos_id, int):
@@ -126,6 +138,9 @@ def main() -> None:
     parser.add_argument("--resume-from-checkpoint", default=None)
     parser.add_argument("--push-to-hub", action="store_true")
     parser.add_argument("--hub-id", default="Asadbuilds/Bayaan-3B")
+    parser.add_argument("--base-model-name", default="Qwen/Qwen2.5-3B")
+    parser.add_argument("--batch-size", type=int, default=None)
+    parser.add_argument("--grad-accum", type=int, default=None)
     args = parser.parse_args()
 
     import torch
@@ -147,10 +162,11 @@ def main() -> None:
         merged.save_pretrained(str(args.output_dir), safe_serialization=True)
         tokenizer.save_pretrained(str(args.output_dir))
         (args.output_dir / "README.md").write_text(
-            render_bayaan_model_card(args.hub_id), encoding="utf-8"
+            render_bayaan_model_card(args.hub_id, args.base_model_name), encoding="utf-8"
         )
-        print(f"Saved merged Bayaan-3B -> {args.output_dir}")
+        print(f"Saved merged model -> {args.output_dir}")
         if args.push_to_hub:
+            os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
             from huggingface_hub import HfApi
 
             token = os.environ.get("HF_TOKEN")
@@ -162,7 +178,7 @@ def main() -> None:
                 folder_path=str(args.output_dir),
                 repo_id=args.hub_id,
                 repo_type="model",
-                commit_message="Publish merged Bayaan-3B weights and Model Card",
+                commit_message=f"Publish merged {args.hub_id.split('/')[-1]} weights and Model Card",
             )
             print(f"Uploaded -> https://huggingface.co/{args.hub_id}")
         return
@@ -176,6 +192,10 @@ def main() -> None:
 
     vram_gb = detect_gpu_vram_gb()
     profile = select_gpu_training_profile(vram_gb)
+    if args.batch_size is not None:
+        profile["batch_size"] = args.batch_size
+    if args.grad_accum is not None:
+        profile["grad_accum"] = args.grad_accum
     tokenizer = AutoTokenizer.from_pretrained(args.model_path)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
@@ -193,6 +213,7 @@ def main() -> None:
         args.model_path,
         quantization_config=quant_cfg,
         torch_dtype=torch.bfloat16 if profile["bf16"] else torch.float16,
+        attn_implementation="sdpa",
         device_map="auto",
     )
     if profile["load_in_4bit"]:

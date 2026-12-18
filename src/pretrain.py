@@ -103,6 +103,9 @@ def main() -> None:
     parser.add_argument("--max-steps", type=int, default=1200)
     parser.add_argument("--lr", type=float, default=None)
     parser.add_argument("--lora-r", type=int, default=64)
+    parser.add_argument("--no-save-embeddings", action="store_true")
+    parser.add_argument("--batch-size", type=int, default=None)
+    parser.add_argument("--grad-accum", type=int, default=None)
     parser.add_argument("--save-steps", type=int, default=250)
     parser.add_argument("--resume-from-checkpoint", default=None)
     args = parser.parse_args()
@@ -115,6 +118,10 @@ def main() -> None:
 
     vram_gb = detect_gpu_vram_gb()
     profile = select_gpu_training_profile(vram_gb)
+    if args.batch_size is not None:
+        profile["batch_size"] = args.batch_size
+    if args.grad_accum is not None:
+        profile["grad_accum"] = args.grad_accum
     lr = args.lr if args.lr is not None else (1e-4 if args.stage_name == "cpt" else 3e-5)
     lr_scheduler = "constant_with_warmup" if args.stage_name == "cpt" else "cosine"
     print(f"Detected GPU VRAM: {vram_gb:.1f} GB -> using profile: {profile}")
@@ -129,6 +136,7 @@ def main() -> None:
         warmup_model = AutoModelForCausalLM.from_pretrained(
             args.base_model,
             torch_dtype=torch.bfloat16 if profile["bf16"] else torch.float16,
+            attn_implementation="sdpa",
             device_map="auto",
         )
         warmup_model = run_embedding_warmup(
@@ -166,12 +174,15 @@ def main() -> None:
         model_source,
         quantization_config=quant_cfg,
         torch_dtype=torch.bfloat16 if profile["bf16"] else torch.float16,
+        attn_implementation="sdpa",
         device_map="auto",
     )
     if profile["load_in_4bit"]:
         model = prepare_model_for_kbit_training(model)
 
-    modules_to_save = None if profile["load_in_4bit"] else ["embed_tokens", "lm_head"]
+    modules_to_save = (
+        None if (profile["load_in_4bit"] or args.no_save_embeddings) else ["embed_tokens", "lm_head"]
+    )
     lora_cfg = LoraConfig(
         r=args.lora_r,
         lora_alpha=args.lora_r * 2,
@@ -190,7 +201,7 @@ def main() -> None:
             "down_proj",
         ],
         modules_to_save=modules_to_save,
-        ensure_weight_tying=True,
+        ensure_weight_tying=bool(modules_to_save),
     )
 
     train_cfg = SFTConfig(

@@ -25,14 +25,19 @@ def build_ollama_modelfile(gguf_filename: str, system_prompt: str = SYSTEM_PROMP
         'PARAMETER stop "<|im_start|>"\n'
         'PARAMETER stop "<|im_end|>"\n'
         'PARAMETER stop "<|endoftext|>"\n'
-        "PARAMETER repeat_penalty 1.10\n"
+        "PARAMETER repeat_penalty 1.18\n"
         "PARAMETER temperature 0.6\n"
         "PARAMETER top_p 0.9\n"
         f'SYSTEM """{system_prompt}"""\n'
     )
 
 
-def render_gguf_readme(hub_id: str, files: list[str], used_imatrix: bool) -> str:
+def render_gguf_readme(
+    hub_id: str,
+    files: list[str],
+    used_imatrix: bool,
+    base_model: str = "Asadbuilds/Bayaan-3B",
+) -> str:
     rows = "\n".join(f"- `{name}`" for name in files)
     cal_note = (
         "Quantized using a Nastaliq Urdu + English importance matrix (`imatrix`) for high 4-bit Urdu fidelity."
@@ -44,19 +49,19 @@ language:
 - ur
 - en
 license: apache-2.0
-base_model: Asadbuilds/Bayaan-3B
+base_model: {base_model}
 tags:
 - gguf
 - imatrix
 - ollama
 - urdu
 - nastaliq
-- bayaan-3b
+- {base_model.split("/")[-1].lower()}
 ---
 
 # {hub_id.split("/")[-1]}
 
-Quantized GGUF weights for **Bayaan-3B** (`Asadbuilds/Bayaan-3B`), trained on **Ganjina-Urdu** (`Asadbuilds/GanjinaUrdu`). {cal_note}
+Quantized GGUF weights for **{base_model.split("/")[-1]}** (`{base_model}`), trained on **Ganjina-Urdu** (`Asadbuilds/GanjinaUrdu`). {cal_note}
 
 ## Run Locally with Ollama
 
@@ -109,12 +114,15 @@ def main() -> None:
     parser.add_argument("--llama-cpp-dir", type=Path, default=Path("/content/llama-cpp"))
     parser.add_argument("--push-to-hub", action="store_true")
     parser.add_argument("--hub-id", default="Asadbuilds/Bayaan-3B-GGUF")
+    parser.add_argument("--base-model", default="Asadbuilds/Bayaan-3B")
+    parser.add_argument("--model-prefix", default=None)
     args = parser.parse_args()
 
+    prefix = args.model_prefix or args.hub_id.split("/")[-1].lower().replace("-gguf", "")
     args.output_dir.mkdir(parents=True, exist_ok=True)
     quantize_bin, imatrix_bin = ensure_llama_cpp(args.llama_cpp_dir)
 
-    f16_path = args.output_dir / "bayaan-3b-f16.gguf"
+    f16_path = args.output_dir / f"{prefix}-f16.gguf"
     subprocess.run(
         [
             sys.executable,
@@ -149,7 +157,7 @@ def main() -> None:
 
     generated: list[str] = []
     for quant in args.quantizations:
-        q_name = f"bayaan-3b-{quant.lower()}.gguf"
+        q_name = f"{prefix}-{quant.lower()}.gguf"
         q_path = args.output_dir / q_name
         cmd = [str(quantize_bin)]
         if used_imatrix:
@@ -159,20 +167,19 @@ def main() -> None:
         generated.append(q_name)
 
     f16_path.unlink(missing_ok=True)
-    default_gguf = (
-        "bayaan-3b-q4_k_m.gguf"
-        if "bayaan-3b-q4_k_m.gguf" in generated
-        else (generated[0] if generated else "bayaan-3b-q4_k_m.gguf")
-    )
+    default_name = f"{prefix}-q4_k_m.gguf"
+    default_gguf = default_name if default_name in generated else (generated[0] if generated else default_name)
     (args.output_dir / "Modelfile").write_text(
         build_ollama_modelfile(default_gguf), encoding="utf-8"
     )
     (args.output_dir / "README.md").write_text(
-        render_gguf_readme(args.hub_id, generated, used_imatrix), encoding="utf-8"
+        render_gguf_readme(args.hub_id, generated, used_imatrix, base_model=args.base_model),
+        encoding="utf-8",
     )
     print(f"Exported GGUF files (imatrix={used_imatrix}) -> {args.output_dir}: {generated}")
 
     if args.push_to_hub:
+        os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
         from huggingface_hub import HfApi
 
         token = os.environ.get("HF_TOKEN")

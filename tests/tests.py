@@ -181,7 +181,7 @@ class TestBayaan3BSuite(unittest.TestCase):
         self.assertIn("FROM ./bayaan-3b-q4_k_m.gguf", modelfile)
         self.assertIn("<|im_start|>assistant", modelfile)
         self.assertIn('PARAMETER stop "<|im_end|>"', modelfile)
-        self.assertIn("PARAMETER repeat_penalty 1.10", modelfile)
+        self.assertIn("PARAMETER repeat_penalty 1.18", modelfile)
 
     def test_normalizer_bundled_standalone_works(self) -> None:
         self.assertEqual(STANDARD_VERSION, "2.5.0")
