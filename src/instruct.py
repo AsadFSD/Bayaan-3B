@@ -33,7 +33,24 @@ tags:
 
 # {hub_id.split("/")[-1]}
 
-`{hub_id}` is an open (`Apache-2.0`), bilingual Urdu-English (`3B`) language model trained on **Ganjina-Urdu** (`Asadbuilds/GanjinaUrdu`) using surgical `+8k` Nastaliq vocabulary expansion, DoRA + rsLoRA continued pretraining, Tier 1 classical literature annealing, NEFTune SFT, and Script-Purity ORPO alignment.
+`{hub_id}` is an open (`Apache-2.0`), bilingual Urdu-English (`3B`) language model built on `Qwen/Qwen2.5-3B` and trained on **Ganjina-Urdu** (`Asadbuilds/GanjinaUrdu`, `v2.5.0`) using embedding warmup, rank-stabilized LoRA (`rsLoRA`, `ensure_weight_tying=True`) continued pretraining, Tier 1 classical literature annealing, NEFTune SFT, and Script-Purity ORPO alignment.
+
+Code and training pipelines: https://github.com/AsadFSD/Bayaan-3B
+
+## Verified Benchmarks
+
+Measured against `Qwen/Qwen2.5-3B-Instruct` on 100 held-out Ganjina-Urdu documents, 200 Belebele Urdu (`urd_Arab`) questions, and a 25-prompt Urdu/bilingual generation stress suite:
+
+| Metric | Qwen2.5-3B-Instruct | Bayaan-3B | Change |
+|---|---:|---:|---:|
+| Urdu Perplexity (100 docs) | 71.49 | 43.42 | -39.27% |
+| Bits per Byte (BPB) | 2.6097 | 2.3049 | -11.68% |
+| Belebele Urdu (200q) | 32.5% | 35.0% | +2.5% |
+| 25-Prompt Stress Suite Pass Rate | 16.0% (4/25) | 32.0% (8/25) | 2.0x |
+| Clean EOS Stop Rate | 20.0% | 40.0% | 2.0x |
+| Broken UTF-8 Count | 0 | 0 | Clean |
+| Mean Urdu Script Purity | 0.9466 | 0.9392 | -0.0074 |
+| Loop Rate | 0.0% | 20.0% | Use `repetition_penalty=1.15` |
 
 ## Quick Start
 
@@ -49,8 +66,27 @@ messages = [
 ]
 text = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
 inputs = tok([text], return_tensors="pt").to(model.device)
-out = model.generate(**inputs, max_new_tokens=256, temperature=0.6, repetition_penalty=1.10)
+out = model.generate(**inputs, max_new_tokens=256, temperature=0.6, repetition_penalty=1.15)
 print(tok.decode(out[0][inputs.input_ids.shape[1]:], skip_special_tokens=True))
+```
+
+## Local Inference (GGUF / Ollama)
+
+Quantized `imatrix` GGUF builds (`IQ4_XS`, `Q4_K_M`, `Q5_K_M`, `Q8_0`) and an Ollama `Modelfile` are available at [`Asadbuilds/Bayaan-3B-GGUF`](https://huggingface.co/Asadbuilds/Bayaan-3B-GGUF):
+
+```bash
+ollama run hf.co/Asadbuilds/Bayaan-3B-GGUF:Q4_K_M
+```
+
+## Citation
+
+```bibtex
+@misc{{bayaan_3b_2026,
+  title  = {{Bayaan-3B: An Open Bilingual Urdu-English Language Model}},
+  author = {{Asad (Asadbuilds)}},
+  year   = {{2026}},
+  url    = {{https://huggingface.co/{hub_id}}}
+}}
 ```
 """
 
