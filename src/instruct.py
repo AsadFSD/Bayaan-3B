@@ -32,6 +32,21 @@ Measured against `Qwen/Qwen2.5-3B-Instruct` on 100 held-out Ganjina-Urdu documen
 | Broken UTF-8 Count | 0 | 0 | Clean |
 | Mean Urdu Script Purity | 0.9466 | 0.9392 | -0.0074 |
 | Loop Rate | 0.0% | 20.0% | Use `repetition_penalty=1.15` |"""
+    elif "bayaan-4b" in model_tag:
+        bench_section = """## Verified Benchmarks
+
+Measured against `Qwen/Qwen3-4B-Instruct-2507` on 100 held-out Ganjina-Urdu documents, 200 Belebele Urdu (`urd_Arab`) questions, and a 25-prompt Urdu/bilingual generation stress suite:
+
+| Metric | Qwen3-4B-Instruct-2507 | Bayaan-4B | Change |
+|---|---:|---:|---:|
+| Urdu Perplexity (100 docs) | 74.02 | 45.72 | -38.23% |
+| Bits per Byte (BPB) | 2.6310 | 2.3365 | -11.19% |
+| 25-Prompt Stress Suite Pass Rate | 36.0% (9/25) | 76.0% (19/25) | 2.1x |
+| Clean EOS Stop Rate | 36.0% | 80.0% | 2.2x |
+| Loop Rate | 0.0% | 0.0% | Clean |
+| Broken UTF-8 Count | 0 | 0 | Clean |
+| Mean Urdu Script Purity | 0.9913 | 0.9948 | +0.0035 |
+| Belebele Urdu (200q) | 38.0% | 36.5% | -1.5% |"""
     else:
         bench_section = """## Benchmarks
 

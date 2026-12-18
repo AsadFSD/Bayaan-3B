@@ -1,10 +1,10 @@
-# Bayaan-3B
+# Bayaan (Urdu-English LLM Family)
 
-**An Open Bilingual Urdu-English (`3B`) Language Model Built for Canonical Nastaliq Fluency, Classical Literature, and Fast Local Inference.**
+**Open Bilingual Urdu-English (`4B` & `3B`) Language Models Built for Canonical Nastaliq Fluency, Classical Literature, and Fast Local Inference.**
 
-- **Training Corpus:** `https://huggingface.co/datasets/Asadbuilds/GanjinaUrdu` (`v2.5.0`: `1,672,598` canonical documents, `894.5M` words, `24,649` classical literature docs, `250,000` gold docs)
-- **Base Architecture:** `Qwen/Qwen2.5-3B` (`Apache-2.0`)
-- **Releases:** [`Asadbuilds/Bayaan-3B`](https://huggingface.co/Asadbuilds/Bayaan-3B) (merged `bf16` weights) and [`Asadbuilds/Bayaan-3B-GGUF`](https://huggingface.co/Asadbuilds/Bayaan-3B-GGUF) (`IQ4_XS`, `Q4_K_M`, `Q5_K_M`, `Q8_0` + Ollama `Modelfile`)
+- **Training Corpus:** [`Asadbuilds/GanjinaUrdu`](https://huggingface.co/datasets/Asadbuilds/GanjinaUrdu) (`v2.5.0`: `1,672,598` canonical documents, `894.5M` words, `24,649` classical literature docs, `250,000` gold docs)
+- **Bayaan-4B (Flagship, Qwen3-4B-Instruct-2507):** [`Asadbuilds/Bayaan-4B`](https://huggingface.co/Asadbuilds/Bayaan-4B) | [`Asadbuilds/Bayaan-4B-GGUF`](https://huggingface.co/Asadbuilds/Bayaan-4B-GGUF) (`IQ4_XS`, `Q4_K_M`, `Q5_K_M`, `Q8_0` + Ollama `Modelfile`)
+- **Bayaan-3B (Lightweight, Qwen2.5-3B):** [`Asadbuilds/Bayaan-3B`](https://huggingface.co/Asadbuilds/Bayaan-3B) | [`Asadbuilds/Bayaan-3B-GGUF`](https://huggingface.co/Asadbuilds/Bayaan-3B-GGUF) (`IQ4_XS`, `Q4_K_M`, `Q5_K_M`, `Q8_0` + Ollama `Modelfile`)
 
 ---
 
@@ -19,7 +19,20 @@
 
 ## Verified Benchmarks
 
-Measured against `Qwen/Qwen2.5-3B-Instruct` on 100 held-out Ganjina-Urdu documents, 200 Belebele Urdu (`urd_Arab`) questions, and a 25-prompt Urdu/bilingual generation stress suite:
+### Bayaan-4B (`Qwen/Qwen3-4B-Instruct-2507` Base)
+
+| Metric | Qwen3-4B-Instruct-2507 | Bayaan-4B | Change |
+|---|---:|---:|---:|
+| Urdu Perplexity (100 docs) | 74.02 | 45.72 | -38.23% |
+| Bits per Byte (BPB) | 2.6310 | 2.3365 | -11.19% |
+| 25-Prompt Stress Suite Pass Rate | 36.0% (9/25) | 76.0% (19/25) | 2.1x |
+| Clean EOS Stop Rate | 36.0% | 80.0% | 2.2x |
+| Loop Rate | 0.0% | 0.0% | Clean |
+| Broken UTF-8 Count | 0 | 0 | Clean |
+| Mean Urdu Script Purity | 0.9913 | 0.9948 | +0.0035 |
+| Belebele Urdu (200q) | 38.0% | 36.5% | -1.5% |
+
+### Bayaan-3B (`Qwen/Qwen2.5-3B` Base)
 
 | Metric | Qwen2.5-3B-Instruct | Bayaan-3B | Change |
 |---|---:|---:|---:|
@@ -42,7 +55,8 @@ Bayaan/
 ├── LICENSE
 ├── README.md
 ├── colab/
-│   └── bayaan-3b-guide.md
+│   ├── bayaan-3b-guide.md
+│   └── bayaan-4b-guide.md
 ├── docs/
 │   ├── architecture-and-uniqueness-plan.md
 │   ├── performance-and-safety-plan.md
@@ -72,7 +86,7 @@ Run the local test suite:
 python3 -B -m unittest discover -s tests -v
 ```
 
-Run the Colab Pro training pipeline following [bayaan-3b-guide.md](colab/bayaan-3b-guide.md).
+Run the Colab Pro training pipeline following [bayaan-4b-guide.md](colab/bayaan-4b-guide.md) (flagship) or [bayaan-3b-guide.md](colab/bayaan-3b-guide.md).
 
 ---
 
